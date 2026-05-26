@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GradeMate – GPA & CGPA Calculator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --blue-deep: #0a1628;
+      --blue-dark: #0f1f3d;
+      --blue-mid: #1a3a6e;
+      --blue-accent: #2563eb;
+      --blue-bright: #3b82f6;
+      --blue-light: #60a5fa;
+      --blue-pale: #dbeafe;
+      --cyan: #06b6d4;
+      --white: #f8faff;
+      --text: #cbd5e1;
+      --text-dim: #64748b;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --card: rgba(15,31,61,0.8);
+      --border: rgba(59,130,246,0.15);
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--blue-deep);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 400;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(37,99,235,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(37,99,235,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none; z-index: 0;
+    }
+    body::after {
+      content: '';
+      position: fixed; top: -30%; right: -20%;
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(37,99,235,0.12) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* HEADER */
+    header {
+      position: relative; z-index: 10;
+      padding: 1.2rem 2rem;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10,22,40,0.95);
+      backdrop-filter: blur(12px);
+    }
+    .logo { display: flex; align-items: center; gap: 0.7rem; }
+    .logo-icon {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, var(--blue-accent), var(--cyan));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+    }
+    .logo-text { font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 700; color: var(--white); }
+    .logo-text span { color: var(--blue-light); }
+    .header-tag {
+      font-size: 0.7rem; letter-spacing: 0.1em; color: var(--text-dim);
+      background: rgba(37,99,235,0.1); border: 1px solid var(--border);
+      padding: 0.3rem 0.8rem; border-radius: 20px;
+    }
+
+    /* HERO */
+    .hero {
+      position: relative; z-index: 1;
+      text-align: center; padding: 3rem 2rem 1.5rem;
+      animation: fadeUp 0.8s ease both;
+    }
+    .hero h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 800; color: var(--white); line-height: 1.15; margin-bottom: 0.6rem;
+    }
+    .hero h1 span {
+      background: linear-gradient(135deg, var(--blue-bright), var(--cyan));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .hero p { font-size: 0.9rem; color: var(--text-dim); max-width: 480px; margin: 0 auto; line-height: 1.7; }
+
+    /* GRADE PILLS */
+    .grade-ref { position: relative; z-index: 1; max-width: 900px; margin: 1.2rem auto; padding: 0 1.5rem; }
+    .grade-ref-title { font-size: 0.65rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 0.6rem; text-align: center; }
+    .grade-pills { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; }
+    .grade-pill { padding: 0.25rem 0.7rem; border-radius: 20px; font-size: 0.7rem; font-weight: 500; border: 1px solid; }
+    .grade-pill.o  { background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.3); color: #10b981; }
+    .grade-pill.a1 { background: rgba(6,182,212,0.1);  border-color: rgba(6,182,212,0.3);  color: #06b6d4; }
+    .grade-pill.a  { background: rgba(59,130,246,0.1); border-color: rgba(59,130,246,0.3); color: #3b82f6; }
+    .grade-pill.b1 { background: rgba(99,102,241,0.1); border-color: rgba(99,102,241,0.3); color: #818cf8; }
+    .grade-pill.b  { background: rgba(168,85,247,0.1); border-color: rgba(168,85,247,0.3); color: #a78bfa; }
+    .grade-pill.c  { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); color: #f59e0b; }
+    .grade-pill.f  { background: rgba(239,68,68,0.1);  border-color: rgba(239,68,68,0.3);  color: #ef4444; }
+
+    /* MAIN LAYOUT */
+    .main {
+      position: relative; z-index: 1;
+      max-width: 1150px; margin: 0 auto;
+      padding: 1rem 1.5rem 4rem;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 1.5rem; align-items: start;
+    }
+
+    /* CARD */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 1.5rem; backdrop-filter: blur(12px);
+    }
+    .card-title {
+      font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700;
+      color: var(--white); margin-bottom: 1.2rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .card-title .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--blue-accent), var(--cyan));
+    }
+
+    /* SEM TABS */
+    .sem-tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
+    .sem-tab {
+      padding: 0.4rem 0.9rem; border-radius: 8px; font-size: 0.72rem; font-weight: 600;
+      border: 1px solid var(--border); background: transparent; color: var(--text-dim);
+      cursor: pointer; transition: all 0.25s; font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .sem-tab.active { background: var(--blue-accent); border-color: var(--blue-accent); color: white; }
+    .sem-tab.done { border-color: rgba(16,185,129,0.3); color: #10b981; }
+    .sem-tab.done.active { background: var(--blue-accent); border-color: var(--blue-accent); color: white; }
+    .sem-tab:hover:not(.active) { border-color: var(--blue-bright); color: var(--blue-light); }
+    .add-sem-btn {
+      padding: 0.4rem 0.9rem; border-radius: 8px; font-size: 0.72rem; font-weight: 600;
+      border: 1px dashed rgba(59,130,246,0.3); background: transparent; color: var(--blue-light);
+      cursor: pointer; transition: all 0.25s; font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .add-sem-btn:hover { border-color: var(--blue-bright); background: rgba(59,130,246,0.08); }
+
+    /* SUBJECTS TABLE */
+    .subjects-header {
+      display: grid; grid-template-columns: 120px 1fr 90px 90px 40px;
+      gap: 0.5rem; padding: 0 0.5rem 0.6rem;
+      border-bottom: 1px solid var(--border); margin-bottom: 0.6rem;
+    }
+    .subjects-header span { font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); }
+
+    .subject-row {
+      display: grid; grid-template-columns: 120px 1fr 90px 90px 40px;
+      gap: 0.5rem; margin-bottom: 0.5rem; animation: fadeUp 0.3s ease both;
+    }
+    .subject-input, .subject-select {
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--white); padding: 0.55rem 0.8rem;
+      font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.78rem;
+      outline: none; transition: border-color 0.2s; width: 100%;
+    }
+    .subject-input:focus, .subject-select:focus { border-color: var(--blue-bright); }
+    .subject-select option { background: var(--blue-dark); }
+    .remove-btn {
+      width: 36px; height: 36px; border-radius: 8px;
+      border: 1px solid rgba(239,68,68,0.2); background: transparent; color: #ef4444;
+      cursor: pointer; font-size: 1rem; transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .remove-btn:hover { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.5); }
+
+    .add-subject-btn {
+      width: 100%; margin-top: 0.8rem; padding: 0.6rem; border-radius: 8px;
+      border: 1px dashed rgba(59,130,246,0.25); background: transparent;
+      color: var(--blue-light); font-size: 0.78rem;
+      font-family: 'Plus Jakarta Sans', sans-serif; cursor: pointer; transition: all 0.2s;
+    }
+    .add-subject-btn:hover { background: rgba(59,130,246,0.06); border-color: var(--blue-bright); }
+
+    /* BUTTONS ROW */
+    .btn-row { display: grid; grid-template-columns: 1fr auto; gap: 0.7rem; margin-top: 1.2rem; }
+    .calc-btn {
+      padding: 0.85rem; border-radius: 10px; border: none;
+      background: linear-gradient(135deg, var(--blue-accent), var(--cyan));
+      color: white; font-size: 0.85rem; font-weight: 600;
+      font-family: 'Plus Jakarta Sans', sans-serif; cursor: pointer;
+      transition: opacity 0.2s, transform 0.2s; letter-spacing: 0.03em;
+    }
+    .calc-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+    .pdf-btn {
+      padding: 0.85rem 1.2rem; border-radius: 10px;
+      border: 1px solid rgba(16,185,129,0.4); background: rgba(16,185,129,0.08);
+      color: #10b981; font-size: 0.8rem; font-weight: 600;
+      font-family: 'Plus Jakarta Sans', sans-serif; cursor: pointer;
+      transition: all 0.2s; white-space: nowrap;
+    }
+    .pdf-btn:hover { background: rgba(16,185,129,0.15); border-color: #10b981; }
+    .pdf-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* RIGHT PANEL */
+    .right-panel { display: flex; flex-direction: column; gap: 1.2rem; }
+
+    /* GPA DISPLAY */
+    .gpa-display {
+      text-align: center; padding: 1.8rem 1.5rem;
+      background: linear-gradient(135deg, rgba(37,99,235,0.12), rgba(6,182,212,0.08));
+      border: 1px solid rgba(59,130,246,0.2); border-radius: 16px;
+    }
+    .gpa-label { font-size: 0.65rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 0.4rem; }
+    .gpa-value {
+      font-family: 'Syne', sans-serif; font-size: 3.8rem; font-weight: 800;
+      background: linear-gradient(135deg, var(--blue-bright), var(--cyan));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; line-height: 1;
+    }
+    .gpa-grade { margin-top: 0.4rem; font-size: 0.82rem; font-weight: 600; color: var(--success); }
+
+    /* CGPA PANEL */
+    .cgpa-value-big {
+      font-family: 'Syne', sans-serif; font-size: 2.8rem; font-weight: 800;
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      line-height: 1; text-align: center; margin-bottom: 0.3rem;
+    }
+    .cgpa-sub { text-align: center; font-size: 0.7rem; color: var(--text-dim); margin-bottom: 1rem; }
+
+    /* SEM HISTORY LIST */
+    .sem-history { display: flex; flex-direction: column; gap: 0.5rem; }
+    .sem-history-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.6rem 0.8rem; border-radius: 8px;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      transition: border-color 0.2s;
+    }
+    .sem-history-item.current-sem { border-color: rgba(37,99,235,0.4); background: rgba(37,99,235,0.07); }
+    .sem-history-left { display: flex; align-items: center; gap: 0.6rem; }
+    .sem-badge {
+      width: 28px; height: 28px; border-radius: 6px;
+      background: linear-gradient(135deg, var(--blue-accent), var(--cyan));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.65rem; font-weight: 700; color: white;
+    }
+    .sem-history-name { font-size: 0.75rem; font-weight: 600; color: var(--white); }
+    .sem-history-credits { font-size: 0.65rem; color: var(--text-dim); }
+    .sem-history-gpa {
+      font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700;
+      color: var(--blue-light);
+    }
+    .sem-bar-row { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.3rem; }
+    .sem-bar-track { flex: 1; height: 4px; background: rgba(255,255,255,0.06); border-radius: 10px; overflow: hidden; }
+    .sem-bar-fill { height: 100%; border-radius: 10px; background: linear-gradient(90deg, var(--blue-accent), var(--cyan)); transition: width 0.6s ease; }
+
+    /* PERF GRID */
+    .perf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+    .perf-item {
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      border-radius: 10px; padding: 0.8rem; text-align: center;
+    }
+    .perf-num { font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 700; color: var(--white); }
+    .perf-label { font-size: 0.6rem; color: var(--text-dim); margin-top: 0.2rem; letter-spacing: 0.05em; }
+
+    /* GRADE TABLE */
+    .grade-table { width: 100%; border-collapse: collapse; }
+    .grade-table th { font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); text-align: left; }
+    .grade-table td { font-size: 0.75rem; padding: 0.4rem 0.5rem; border-bottom: 1px solid rgba(59,130,246,0.06); color: var(--text); }
+    .grade-table td:first-child { font-weight: 600; color: var(--white); }
+
+    /* EMPTY */
+    .empty-state { text-align: center; padding: 1.5rem 1rem; color: var(--text-dim); font-size: 0.78rem; }
+    .empty-state .emoji { font-size: 1.8rem; margin-bottom: 0.4rem; }
+
+    /* TOAST */
+    .toast {
+      position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+      background: #10b981; color: white; padding: 0.7rem 1.5rem;
+      border-radius: 10px; font-size: 0.8rem; font-weight: 600;
+      z-index: 999; opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 768px) {
+      .main { grid-template-columns: 1fr; }
+      .right-panel { order: -1; }
+      .subjects-header, .subject-row { grid-template-columns: 90px 1fr 70px 80px 36px; }
+      .perf-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🎓</div>
+    <div class="logo-text">Grade<span>Mate</span></div>
+  </div>
+  <div class="header-tag">10-Point Scale · Anna University / SRM / VIT</div>
+</header>
+
+<div class="hero">
+  <h1>Calculate your <span>GPA & CGPA</span><br/>in seconds</h1>
+  <p>Enter subject codes, credits, and grades — GradeMate saves each semester and tracks your CGPA automatically.</p>
+</div>
+
+<div class="grade-ref">
+  <div class="grade-ref-title">Grade Reference</div>
+  <div class="grade-pills">
+    <div class="grade-pill o">O → 10 pts (91–100)</div>
+    <div class="grade-pill a1">A+ → 9 pts (81–90)</div>
+    <div class="grade-pill a">A → 8 pts (71–80)</div>
+    <div class="grade-pill b1">B+ → 7 pts (61–70)</div>
+    <div class="grade-pill b">B → 6 pts (51–60)</div>
+    <div class="grade-pill c">C → 5 pts (50)</div>
+    <div class="grade-pill f">F → 0 pts (Fail)</div>
+  </div>
+</div>
+
+<div class="main">
+  <!-- LEFT -->
+  <div>
+    <div class="card">
+      <div class="card-title"><div class="dot"></div> Semester-wise Entry</div>
+      <div class="sem-tabs" id="semTabs"></div>
+      <div class="subjects-header">
+        <span>Sub Code</span>
+        <span>Subject Name</span>
+        <span>Credits</span>
+        <span>Grade</span>
+        <span></span>
+      </div>
+      <div id="subjectsList"></div>
+      <button class="add-subject-btn" onclick="addSubject()">+ Add Subject</button>
+      <div class="btn-row">
+        <button class="calc-btn" onclick="calculate()">Calculate GPA & CGPA →</button>
+        <button class="pdf-btn" id="pdfBtn" onclick="exportPDF()" disabled>⬇ Save PDF</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:1.2rem;">
+      <div class="card-title"><div class="dot"></div> Grade Scale (10-Point)</div>
+      <table class="grade-table">
+        <thead><tr><th>Grade</th><th>Points</th><th>Marks Range</th><th>Performance</th></tr></thead>
+        <tbody>
+          <tr><td>O</td><td>10</td><td>91 – 100</td><td>Outstanding</td></tr>
+          <tr><td>A+</td><td>9</td><td>81 – 90</td><td>Excellent</td></tr>
+          <tr><td>A</td><td>8</td><td>71 – 80</td><td>Very Good</td></tr>
+          <tr><td>B+</td><td>7</td><td>61 – 70</td><td>Good</td></tr>
+          <tr><td>B</td><td>6</td><td>51 – 60</td><td>Above Average</td></tr>
+          <tr><td>C</td><td>5</td><td>50</td><td>Average</td></tr>
+          <tr><td>F</td><td>0</td><td>Below 50</td><td>Fail</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right-panel">
+    <div class="gpa-display">
+      <div class="gpa-label">Current Semester GPA</div>
+      <div class="gpa-value" id="gpaVal">—</div>
+      <div class="gpa-grade" id="gpaGrade">Enter subjects to calculate</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="dot"></div> CGPA Overview</div>
+      <div class="cgpa-value-big" id="cgpaVal">—</div>
+      <div class="cgpa-sub">Cumulative across all semesters</div>
+      <div class="sem-history" id="semHistory">
+        <div class="empty-state"><div class="emoji">📊</div>Calculate a semester to see history</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="dot"></div> Performance Stats</div>
+      <div class="perf-grid">
+        <div class="perf-item"><div class="perf-num" id="statSubjects">0</div><div class="perf-label">Subjects</div></div>
+        <div class="perf-item"><div class="perf-num" id="statCredits">0</div><div class="perf-label">Credits</div></div>
+        <div class="perf-item"><div class="perf-num" id="statSems">0</div><div class="perf-label">Semesters</div></div>
+        <div class="perf-item"><div class="perf-num" id="statPercentage">—</div><div class="perf-label">Equiv %</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const gradePoints = { 'O': 10, 'A+': 9, 'A': 8, 'B+': 7, 'B': 6, 'C': 5, 'F': 0 };
+  let currentSem = 1;
+  let semesters = { 1: [] };
+  let semResults = {}; // stores computed {gpa, credits, subjects} per sem
+
+  // Load from localStorage
+  function loadData() {
+    try {
+      const saved = localStorage.getItem('grademate_data');
+      if (saved) {
+        const d = JSON.parse(saved);
+        semesters = d.semesters || { 1: [] };
+        semResults = d.semResults || {};
+        currentSem = d.currentSem || 1;
+      }
+    } catch(e) {}
+  }
+
+  function saveData() {
+    try {
+      localStorage.setItem('grademate_data', JSON.stringify({ semesters, semResults, currentSem }));
+    } catch(e) {}
+  }
+
+  function init() {
+    loadData();
+    renderSemTabs();
+    renderSubjects();
+    refreshRightPanel();
+  }
+
+  // SEM TABS
+  function renderSemTabs() {
+    const container = document.getElementById('semTabs');
+    container.innerHTML = '';
+    Object.keys(semesters).sort((a,b)=>a-b).forEach(sem => {
+      const btn = document.createElement('button');
+      const isDone = semResults[sem] !== undefined;
+      btn.className = 'sem-tab' + (parseInt(sem) === currentSem ? ' active' : '') + (isDone ? ' done' : '');
+      btn.textContent = `Sem ${sem}` + (isDone ? ' ✓' : '');
+      btn.onclick = () => switchSem(parseInt(sem));
+      container.appendChild(btn);
+    });
+    const addBtn = document.createElement('button');
+    addBtn.className = 'add-sem-btn';
+    addBtn.textContent = '+ Semester';
+    addBtn.onclick = addSemester;
+    container.appendChild(addBtn);
+  }
+
+  function switchSem(sem) {
+    saveCurrent();
+    currentSem = sem;
+    renderSemTabs();
+    renderSubjects();
+    // Show saved GPA if available
+    if (semResults[sem]) {
+      document.getElementById('gpaVal').textContent = semResults[sem].gpa.toFixed(2);
+      document.getElementById('gpaGrade').textContent = getPerformanceLabel(semResults[sem].gpa);
+      document.getElementById('pdfBtn').disabled = false;
+    } else {
+      document.getElementById('gpaVal').textContent = '—';
+      document.getElementById('gpaGrade').textContent = 'Enter subjects to calculate';
+      document.getElementById('pdfBtn').disabled = true;
+    }
+  }
+
+  function addSemester() {
+    saveCurrent();
+    const newSem = Math.max(...Object.keys(semesters).map(Number)) + 1;
+    if (newSem > 8) { showToast('Maximum 8 semesters!'); return; }
+    semesters[newSem] = [];
+    currentSem = newSem;
+    saveData();
+    renderSemTabs();
+    renderSubjects();
+    document.getElementById('gpaVal').textContent = '—';
+    document.getElementById('gpaGrade').textContent = 'Enter subjects to calculate';
+    document.getElementById('pdfBtn').disabled = true;
+  }
+
+  // SUBJECTS
+  function renderSubjects() {
+    const list = document.getElementById('subjectsList');
+    list.innerHTML = '';
+    const subjects = semesters[currentSem] || [];
+    if (subjects.length === 0) addSubjectRow();
+    else subjects.forEach((s) => addSubjectRow(s.code, s.name, s.credits, s.grade));
+  }
+
+  function addSubject() {
+    saveCurrent();
+    semesters[currentSem].push({ code: '', name: '', credits: '', grade: 'O' });
+    renderSubjects();
+  }
+
+  function addSubjectRow(code='', name='', credits='', grade='O') {
+    const list = document.getElementById('subjectsList');
+    const row = document.createElement('div');
+    row.className = 'subject-row';
+    const gradeOptions = Object.keys(gradePoints).map(g =>
+      `<option value="${g}" ${g === grade ? 'selected' : ''}>${g} (${gradePoints[g]})</option>`
+    ).join('');
+    row.innerHTML = `
+      <input class="subject-input" type="text" placeholder="CS3401" value="${code}" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase()"/>
+      <input class="subject-input" type="text" placeholder="Subject Name" value="${name}"/>
+      <input class="subject-input" type="number" placeholder="Credits" min="1" max="6" value="${credits}" style="text-align:center;"/>
+      <select class="subject-select">${gradeOptions}</select>
+      <button class="remove-btn" onclick="removeRow(this)">×</button>
+    `;
+    list.appendChild(row);
+  }
+
+  function removeRow(btn) {
+    btn.closest('.subject-row').remove();
+    saveCurrent();
+  }
+
+  function saveCurrent() {
+    const rows = document.querySelectorAll('.subject-row');
+    semesters[currentSem] = Array.from(rows).map(row => {
+      const inputs = row.querySelectorAll('input, select');
+      return { code: inputs[0].value, name: inputs[1].value, credits: inputs[2].value, grade: inputs[3].value };
+    }).filter(s => s.credits && s.grade);
+    saveData();
+  }
+
+  // CALCULATE
+  function calculate() {
+    saveCurrent();
+    const subjects = semesters[currentSem];
+    if (!subjects.length) { showToast('Please add subjects first!'); return; }
+
+    let totalPoints = 0, totalCredits = 0;
+    subjects.forEach(s => {
+      const c = parseFloat(s.credits) || 0;
+      const g = gradePoints[s.grade] || 0;
+      totalPoints += c * g;
+      totalCredits += c;
+    });
+    const gpa = totalCredits > 0 ? totalPoints / totalCredits : 0;
+
+    // Save result
+    semResults[currentSem] = { gpa, credits: totalCredits, subjects: [...subjects] };
+    saveData();
+
+    // Display GPA
+    document.getElementById('gpaVal').textContent = gpa.toFixed(2);
+    document.getElementById('gpaGrade').textContent = getPerformanceLabel(gpa);
+    document.getElementById('pdfBtn').disabled = false;
+
+    refreshRightPanel();
+    renderSemTabs();
+    showToast(`Semester ${currentSem} GPA saved: ${gpa.toFixed(2)}`);
+  }
+
+  function refreshRightPanel() {
+    // CGPA
+    let allPts = 0, allCreds = 0;
+    Object.values(semResults).forEach(r => {
+      allPts += r.gpa * r.credits;
+      allCreds += r.credits;
+    });
+    const cgpa = allCreds > 0 ? allPts / allCreds : 0;
+    document.getElementById('cgpaVal').textContent = allCreds > 0 ? cgpa.toFixed(2) : '—';
+
+    // Sem history
+    const history = document.getElementById('semHistory');
+    const semKeys = Object.keys(semResults).sort((a,b) => a-b);
+    if (!semKeys.length) {
+      history.innerHTML = '<div class="empty-state"><div class="emoji">📊</div>Calculate a semester to see history</div>';
+    } else {
+      history.innerHTML = semKeys.map(sem => {
+        const r = semResults[sem];
+        const pct = (r.gpa / 10) * 100;
+        const isCurrent = parseInt(sem) === currentSem;
+        return `
+          <div class="sem-history-item ${isCurrent ? 'current-sem' : ''}">
+            <div class="sem-history-left">
+              <div class="sem-badge">S${sem}</div>
+              <div>
+                <div class="sem-history-name">Semester ${sem} ${isCurrent ? '(Current)' : ''}</div>
+                <div class="sem-history-credits">${r.credits} credits · ${r.subjects.length} subjects</div>
+                <div class="sem-bar-row">
+                  <div class="sem-bar-track"><div class="sem-bar-fill" style="width:${pct}%"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="sem-history-gpa">${r.gpa.toFixed(2)}</div>
+          </div>`;
+      }).join('');
+    }
+
+    // Stats
+    const allSubjects = Object.values(semesters).flat();
+    const totalCred = Object.values(semResults).reduce((s,r) => s + r.credits, 0);
+    document.getElementById('statSubjects').textContent = allSubjects.length;
+    document.getElementById('statCredits').textContent = totalCred;
+    document.getElementById('statSems').textContent = semKeys.length;
+    document.getElementById('statPercentage').textContent = allCreds > 0 ? ((cgpa/10)*100).toFixed(1)+'%' : '—';
+  }
+
+  // EXPORT PDF
+  function exportPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const sem = currentSem;
+    const result = semResults[sem];
+    if (!result) return;
+
+    // All sems CGPA
+    let allPts = 0, allCreds = 0;
+    Object.values(semResults).forEach(r => { allPts += r.gpa * r.credits; allCreds += r.credits; });
+    const cgpa = allCreds > 0 ? (allPts / allCreds).toFixed(2) : '—';
+
+    // Header
+    doc.setFillColor(37, 99, 235);
+    doc.rect(0, 0, 210, 35, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(22);
+    doc.setFont('helvetica', 'bold');
+    doc.text('GradeMate', 15, 16);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Academic Performance Report', 15, 25);
+    doc.text(`Generated: ${new Date().toLocaleDateString('en-IN')}`, 140, 25);
+
+    // Semester title
+    doc.setTextColor(30, 30, 60);
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Semester ${sem} — Grade Report`, 15, 48);
+
+    // GPA Box
+    doc.setFillColor(235, 245, 255);
+    doc.roundedRect(15, 54, 85, 28, 3, 3, 'F');
+    doc.setTextColor(37, 99, 235);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Semester GPA', 57.5, 63, { align: 'center' });
+    doc.setFontSize(20);
+    doc.setFont('helvetica', 'bold');
+    doc.text(result.gpa.toFixed(2), 57.5, 76, { align: 'center' });
+
+    // CGPA Box
+    doc.setFillColor(255, 243, 224);
+    doc.roundedRect(110, 54, 85, 28, 3, 3, 'F');
+    doc.setTextColor(217, 119, 6);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Cumulative CGPA', 152.5, 63, { align: 'center' });
+    doc.setFontSize(20);
+    doc.setFont('helvetica', 'bold');
+    doc.text(String(cgpa), 152.5, 76, { align: 'center' });
+
+    // Performance
+    doc.setTextColor(30, 30, 60);
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'italic');
+    doc.text(`Performance: ${getPerformanceLabel(result.gpa).replace(/[^\w\s]/g,'')}`, 15, 92);
+
+    // Table header
+    doc.setFillColor(37, 99, 235);
+    doc.rect(15, 98, 180, 8, 'F');
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Sub Code', 18, 104);
+    doc.text('Subject Name', 55, 104);
+    doc.text('Credits', 130, 104);
+    doc.text('Grade', 155, 104);
+    doc.text('Points', 175, 104);
+
+    // Table rows
+    let y = 110;
+    result.subjects.forEach((s, i) => {
+      if (i % 2 === 0) { doc.setFillColor(245, 248, 255); doc.rect(15, y-5, 180, 8, 'F'); }
+      doc.setTextColor(30, 30, 60);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.text(s.code || '—', 18, y);
+      doc.text((s.name || '—').substring(0, 30), 55, y);
+      doc.text(String(s.credits), 133, y);
+      doc.text(s.grade, 157, y);
+      doc.text(String(gradePoints[s.grade] || 0), 178, y);
+      y += 9;
+    });
+
+    // Previous sems
+    const prevSems = Object.keys(semResults).sort((a,b)=>a-b).filter(s => parseInt(s) !== sem);
+    if (prevSems.length > 0) {
+      y += 8;
+      doc.setFillColor(37, 99, 235);
+      doc.rect(15, y, 180, 8, 'F');
+      doc.setTextColor(255,255,255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.text('Previous Semesters', 18, y+5.5);
+      y += 12;
+      prevSems.forEach(s => {
+        const r = semResults[s];
+        doc.setTextColor(30,30,60);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.text(`Semester ${s}`, 20, y);
+        doc.text(`${r.credits} credits`, 70, y);
+        doc.text(`GPA: ${r.gpa.toFixed(2)}`, 130, y);
+        y += 8;
+      });
+    }
+
+    // Footer
+    doc.setFillColor(37,99,235);
+    doc.rect(0, 282, 210, 15, 'F');
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
+    doc.text('GradeMate · Academic GPA & CGPA Calculator · 10-Point Scale', 105, 291, { align: 'center' });
+
+    doc.save(`GradeMate_Semester${sem}_Report.pdf`);
+    showToast('PDF downloaded successfully!');
+  }
+
+  function getPerformanceLabel(gpa) {
+    if (gpa >= 9.5) return '🏆 Outstanding';
+    if (gpa >= 9.0) return '⭐ Excellent';
+    if (gpa >= 8.0) return '✅ Very Good';
+    if (gpa >= 7.0) return '👍 Good';
+    if (gpa >= 6.0) return '📈 Above Average';
+    if (gpa >= 5.0) return '⚠️ Average';
+    return '❌ Needs Improvement';
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  init();
+</script>
+</body>
+</html>
